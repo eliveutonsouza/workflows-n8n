@@ -1,0 +1,367 @@
+{
+  "name": "Assinatura - Webhook",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "webhook-assinatura",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [200, 300],
+      "id": "webhook-assinatura",
+      "name": "Webhook Assinatura",
+      "webhookId": "webhook-assinatura-mercado-pago"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "access-token",
+              "name": "access_token",
+              "value": "={{ $env.MERCADOPAGO_ACCESS_TOKEN }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [400, 300],
+      "id": "credenciais-webhook-assinatura",
+      "name": "Credenciais"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.mercadopago.com/preapproval/{{ $('Webhook Assinatura').item.json.query.id || $('Webhook Assinatura').item.json.query['data.id'] || $json.data.id }}",
+        "method": "GET",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.access_token }}"
+            },
+            {
+              "name": "X-Idempotency-Key",
+              "value": "={{ ($('Webhook Assinatura').item.json.query.id || $('Webhook Assinatura').item.json.query['data.id'] || $json.data.id || '') + '-' + $now.toISO().replace(/[^0-9]/g, '') + '-' + Math.random().toString(36).substring(2, 15) }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [600, 300],
+      "id": "http-request-assinatura",
+      "name": "Buscar Detalhes Assinatura"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "authorized",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "authorized-condition"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Autorizada"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "pending-condition",
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "pending",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Pendente"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "paused-condition",
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "paused",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Pausada"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "cancelled-condition",
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "cancelled",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Cancelada"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [800, 300],
+      "id": "switch-status-assinatura",
+      "name": "Switch Status"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Processar assinatura autorizada\nconst subscription = $input.item.json;\n\nreturn {\n  json: {\n    success: true,\n    message: 'Assinatura autorizada com sucesso',\n    subscription_id: subscription.id,\n    status: subscription.status,\n    external_reference: subscription.external_reference,\n    payer_email: subscription.payer_email,\n    init_point: subscription.init_point,\n    next_payment_date: subscription.auto_recurring?.next_payment_date,\n    transaction_amount: subscription.auto_recurring?.transaction_amount,\n    frequency: subscription.auto_recurring?.frequency,\n    frequency_type: subscription.auto_recurring?.frequency_type,\n    processed_at: new Date().toISOString()\n  }\n};",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1000, 200],
+      "id": "processar-autorizada",
+      "name": "Processar Autorizada"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Processar assinatura pendente\nconst subscription = $input.item.json;\n\nreturn {\n  json: {\n    success: true,\n    message: 'Assinatura pendente - Aguardando autorização',\n    subscription_id: subscription.id,\n    status: subscription.status,\n    init_point: subscription.init_point,\n    processed_at: new Date().toISOString()\n  }\n};",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1000, 300],
+      "id": "processar-pendente-assinatura",
+      "name": "Processar Pendente"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Processar assinatura pausada\nconst subscription = $input.item.json;\n\nreturn {\n  json: {\n    success: false,\n    message: 'Assinatura pausada',\n    subscription_id: subscription.id,\n    status: subscription.status,\n    processed_at: new Date().toISOString()\n  }\n};",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1000, 400],
+      "id": "processar-pausada",
+      "name": "Processar Pausada"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Processar assinatura cancelada\nconst subscription = $input.item.json;\n\nreturn {\n  json: {\n    success: false,\n    message: 'Assinatura cancelada',\n    subscription_id: subscription.id,\n    status: subscription.status,\n    processed_at: new Date().toISOString()\n  }\n};",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1000, 500],
+      "id": "processar-cancelada",
+      "name": "Processar Cancelada"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1200, 300],
+      "id": "responder-webhook-assinatura",
+      "name": "Responder Webhook"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { success: false, message: 'Erro ao buscar dados da assinatura', error: $json.error?.message || $json.message || 'Erro desconhecido', resource_id: $('Webhook Assinatura').item.json.query.id || $('Webhook Assinatura').item.json.query['data.id'] || $json.data.id } }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [800, 600],
+      "id": "responder-erro-assinatura",
+      "name": "Responder Erro"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook Assinatura": {
+      "main": [
+        [
+          {
+            "node": "Credenciais",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Credenciais": {
+      "main": [
+        [
+          {
+            "node": "Buscar Detalhes Assinatura",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar Detalhes Assinatura": {
+      "main": [
+        [
+          {
+            "node": "Switch Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ],
+      "error": [
+        [
+          {
+            "node": "Responder Erro",
+            "type": "error",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch Status": {
+      "main": [
+        [
+          {
+            "node": "Processar Autorizada",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Processar Pendente",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Processar Pausada",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Processar Cancelada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Processar Autorizada": {
+      "main": [
+        [
+          {
+            "node": "Responder Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Processar Pendente": {
+      "main": [
+        [
+          {
+            "node": "Responder Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Processar Pausada": {
+      "main": [
+        [
+          {
+            "node": "Responder Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Processar Cancelada": {
+      "main": [
+        [
+          {
+            "node": "Responder Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1",
+  "tags": []
+}
+

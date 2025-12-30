@@ -1,0 +1,188 @@
+{
+  "name": "PIX - Criar Pagamento",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [200, 300],
+      "id": "manual-trigger-pix",
+      "name": "When clicking 'Test workflow'"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "access-token",
+              "name": "access_token",
+              "value": "={{ $env.MERCADOPAGO_ACCESS_TOKEN }}",
+              "type": "string"
+            },
+            {
+              "id": "preco",
+              "name": "preco",
+              "value": "1.25",
+              "type": "string"
+            },
+            {
+              "id": "external-reference",
+              "name": "external_reference",
+              "value": "=PIX{{ Math.floor(Math.random() * 10000) + 1 }}",
+              "type": "string"
+            },
+            {
+              "id": "description",
+              "name": "description",
+              "value": "Pagamento PIX",
+              "type": "string"
+            },
+            {
+              "id": "email-cliente",
+              "name": "email_cliente",
+              "value": "comprador@example.com",
+              "type": "string"
+            },
+            {
+              "id": "notification-url",
+              "name": "notification_url",
+              "value": "https://n8n.eliveutonsouza.cloud/webhook/webhook-pix",
+              "type": "string"
+            },
+            {
+              "id": "cpf",
+              "name": "cpf",
+              "value": "12345678900",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [400, 300],
+      "id": "credenciais-pix",
+      "name": "Credenciais"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.mercadopago.com/v1/payments",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.access_token }}"
+            },
+            {
+              "name": "X-Idempotency-Key",
+              "value": "={{ $json.external_reference }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n   \"description\": \"{{ $json.description }}\",\n   \"external_reference\": \"{{ $json.external_reference }}\",\n   \"notification_url\": \"{{ $json.notification_url }}\",\n   \"payer\": {\n      \"email\": \"{{ $json.email_cliente }}\",\n      \"identification\": {\n         \"type\": \"CPF\",\n         \"number\": \"{{ $json.cpf }}\"\n      }\n   },\n   \"payment_method_id\": \"pix\",\n   \"transaction_amount\": {{ $json.preco }}\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [600, 300],
+      "id": "api-mercadopago-pix",
+      "name": "API Mercado Pago"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "pix-url",
+              "name": "pix_url",
+              "value": "={{ $json.point_of_interaction.transaction_data.qr_code }}",
+              "type": "string"
+            },
+            {
+              "id": "pix-base64",
+              "name": "pix_base64",
+              "value": "={{ $json.point_of_interaction.transaction_data.qr_code_base64 }}",
+              "type": "string"
+            },
+            {
+              "id": "id-transacao",
+              "name": "id_transacao",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "status",
+              "name": "status",
+              "value": "={{ $json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "ticket-url",
+              "name": "ticket_url",
+              "value": "={{ $json.point_of_interaction.transaction_data.ticket_url }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [800, 300],
+      "id": "separar-pix",
+      "name": "Separar Pix"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking 'Test workflow'": {
+      "main": [
+        [
+          {
+            "node": "Credenciais",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Credenciais": {
+      "main": [
+        [
+          {
+            "node": "API Mercado Pago",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "API Mercado Pago": {
+      "main": [
+        [
+          {
+            "node": "Separar Pix",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1",
+  "tags": []
+}
+

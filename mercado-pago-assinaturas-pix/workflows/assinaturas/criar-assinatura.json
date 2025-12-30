@@ -1,0 +1,206 @@
+{
+  "name": "Assinatura - Criar Assinatura",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [200, 300],
+      "id": "manual-trigger-sub",
+      "name": "When clicking 'Test workflow'"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "access-token",
+              "name": "access_token",
+              "value": "={{ $env.MERCADOPAGO_ACCESS_TOKEN }}",
+              "type": "string"
+            },
+            {
+              "id": "preco",
+              "name": "preco",
+              "value": "50.00",
+              "type": "string"
+            },
+            {
+              "id": "external-reference",
+              "name": "external_reference",
+              "value": "=ASSINATURA{{ Math.floor(Math.random() * 10000) + 1 }}",
+              "type": "string"
+            },
+            {
+              "id": "description",
+              "name": "description",
+              "value": "Assinatura Mensal",
+              "type": "string"
+            },
+            {
+              "id": "email-cliente",
+              "name": "email_cliente",
+              "value": "assinante@example.com",
+              "type": "string"
+            },
+            {
+              "id": "notification-url",
+              "name": "notification_url",
+              "value": "https://n8n.eliveutonsouza.cloud/webhook/webhook-assinatura",
+              "type": "string"
+            },
+            {
+              "id": "cpf",
+              "name": "cpf",
+              "value": "12345678900",
+              "type": "string"
+            },
+            {
+              "id": "frequency",
+              "name": "frequency",
+              "value": "1",
+              "type": "string"
+            },
+            {
+              "id": "frequency-type",
+              "name": "frequency_type",
+              "value": "months",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [400, 300],
+      "id": "credenciais-assinatura",
+      "name": "Credenciais"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.mercadopago.com/preapproval",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.access_token }}"
+            },
+            {
+              "name": "X-Idempotency-Key",
+              "value": "={{ $json.external_reference }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n   \"reason\": \"{{ $json.description }}\",\n   \"external_reference\": \"{{ $json.external_reference }}\",\n   \"notification_url\": \"{{ $json.notification_url }}\",\n   \"payer_email\": \"{{ $json.email_cliente }}\",\n   \"auto_recurring\": {\n      \"frequency\": {{ $json.frequency }},\n      \"frequency_type\": \"{{ $json.frequency_type }}\",\n      \"transaction_amount\": {{ $json.preco }},\n      \"currency_id\": \"BRL\"\n   }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [600, 300],
+      "id": "api-mercadopago-assinatura",
+      "name": "API Mercado Pago"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "subscription-id",
+              "name": "subscription_id",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "status",
+              "name": "status",
+              "value": "={{ $json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "init-point",
+              "name": "init_point",
+              "value": "={{ $json.init_point }}",
+              "type": "string"
+            },
+            {
+              "id": "payer-email",
+              "name": "payer_email",
+              "value": "={{ $json.payer_email }}",
+              "type": "string"
+            },
+            {
+              "id": "next-payment-date",
+              "name": "next_payment_date",
+              "value": "={{ $json.auto_recurring.next_payment_date }}",
+              "type": "string"
+            },
+            {
+              "id": "transaction-amount",
+              "name": "transaction_amount",
+              "value": "={{ $json.auto_recurring.transaction_amount }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [800, 300],
+      "id": "separar-assinatura",
+      "name": "Separar Assinatura"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking 'Test workflow'": {
+      "main": [
+        [
+          {
+            "node": "Credenciais",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Credenciais": {
+      "main": [
+        [
+          {
+            "node": "API Mercado Pago",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "API Mercado Pago": {
+      "main": [
+        [
+          {
+            "node": "Separar Assinatura",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1",
+  "tags": []
+}
+

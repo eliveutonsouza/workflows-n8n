@@ -1,0 +1,316 @@
+{
+  "name": "PIX - Webhook",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "webhook-pix",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [200, 300],
+      "id": "webhook-pix",
+      "name": "Webhook PIX",
+      "webhookId": "webhook-pix-mercado-pago"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "access-token",
+              "name": "access_token",
+              "value": "={{ $env.MERCADOPAGO_ACCESS_TOKEN }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [400, 300],
+      "id": "credenciais-webhook",
+      "name": "Credenciais"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.mercadopago.com/v1/payments/{{ $('Webhook PIX').item.json.query.id || $('Webhook PIX').item.json.query['data.id'] || $json.data.id }}",
+        "method": "GET",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.access_token }}"
+            },
+            {
+              "name": "X-Idempotency-Key",
+              "value": "={{ ($('Webhook PIX').item.json.query.id || $('Webhook PIX').item.json.query['data.id'] || $json.data.id || '') + '-' + $now.toISO().replace(/[^0-9]/g, '') + '-' + Math.random().toString(36).substring(2, 15) }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [600, 300],
+      "id": "http-request-pix",
+      "name": "Buscar Detalhes Pagamento"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "approved",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "approved-condition"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Aprovado"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "pending-condition",
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "pending",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Pendente"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "rejected-condition",
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "rejected",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Rejeitado"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [800, 300],
+      "id": "switch-status",
+      "name": "Switch Status"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Processar pagamento PIX aprovado\nconst payment = $input.item.json;\n\nreturn {\n  json: {\n    success: true,\n    message: 'PIX aprovado com sucesso',\n    payment_id: payment.id,\n    status: payment.status,\n    status_detail: payment.status_detail,\n    transaction_amount: payment.transaction_amount,\n    payment_method: payment.payment_method_id,\n    payer_email: payment.payer?.email,\n    date_approved: payment.date_approved,\n    processed_at: new Date().toISOString()\n  }\n};",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1000, 200],
+      "id": "processar-aprovado",
+      "name": "Processar Aprovado"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Processar pagamento PIX pendente\nconst payment = $input.item.json;\n\nreturn {\n  json: {\n    success: true,\n    message: 'PIX pendente - Aguardando pagamento',\n    payment_id: payment.id,\n    status: payment.status,\n    qr_code: payment.point_of_interaction?.transaction_data?.qr_code,\n    qr_code_base64: payment.point_of_interaction?.transaction_data?.qr_code_base64,\n    ticket_url: payment.point_of_interaction?.transaction_data?.ticket_url,\n    expiration_date: payment.date_of_expiration,\n    processed_at: new Date().toISOString()\n  }\n};",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1000, 300],
+      "id": "processar-pendente",
+      "name": "Processar Pendente"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Processar pagamento PIX rejeitado\nconst payment = $input.item.json;\n\nreturn {\n  json: {\n    success: false,\n    message: 'PIX rejeitado',\n    payment_id: payment.id,\n    status: payment.status,\n    status_detail: payment.status_detail,\n    processed_at: new Date().toISOString()\n  }\n};",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1000, 400],
+      "id": "processar-rejeitado",
+      "name": "Processar Rejeitado"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1200, 300],
+      "id": "responder-webhook",
+      "name": "Responder Webhook"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { success: false, message: 'Erro ao buscar dados do pagamento', error: $json.error?.message || $json.message || 'Erro desconhecido', resource_id: $('Webhook PIX').item.json.query.id || $('Webhook PIX').item.json.query['data.id'] || $json.data.id } }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [800, 500],
+      "id": "responder-erro",
+      "name": "Responder Erro"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook PIX": {
+      "main": [
+        [
+          {
+            "node": "Credenciais",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Credenciais": {
+      "main": [
+        [
+          {
+            "node": "Buscar Detalhes Pagamento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar Detalhes Pagamento": {
+      "main": [
+        [
+          {
+            "node": "Switch Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ],
+      "error": [
+        [
+          {
+            "node": "Responder Erro",
+            "type": "error",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch Status": {
+      "main": [
+        [
+          {
+            "node": "Processar Aprovado",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Processar Pendente",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Processar Rejeitado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Processar Aprovado": {
+      "main": [
+        [
+          {
+            "node": "Responder Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Processar Pendente": {
+      "main": [
+        [
+          {
+            "node": "Responder Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Processar Rejeitado": {
+      "main": [
+        [
+          {
+            "node": "Responder Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1",
+  "tags": []
+}
+

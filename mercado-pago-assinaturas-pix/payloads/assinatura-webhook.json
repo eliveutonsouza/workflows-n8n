@@ -1,0 +1,13 @@
+{
+  "type": "subscription_preapproval",
+  "data": {
+    "id": "1234567890"
+  },
+  "action": "subscription.preapproval.updated",
+  "api_version": "v1",
+  "date_created": "2025-01-27T12:00:00Z",
+  "id": 123456789,
+  "live_mode": true,
+  "user_id": "123456789"
+}
+

@@ -1,0 +1,15 @@
+{
+  "description": "Pagamento PIX",
+  "external_reference": "PIX12345",
+  "notification_url": "https://n8n.eliveutonsouza.cloud/webhook/webhook-pix",
+  "payer": {
+    "email": "comprador@example.com",
+    "identification": {
+      "type": "CPF",
+      "number": "12345678900"
+    }
+  },
+  "payment_method_id": "pix",
+  "transaction_amount": 100.00
+}
+
