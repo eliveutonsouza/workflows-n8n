@@ -28,6 +28,14 @@ Documentação completa disponível em [`mercado-pago-assinaturas-pix/docs/`](me
 - [GUIA_ASSINATURAS.md](mercado-pago-assinaturas-pix/docs/GUIA_ASSINATURAS.md) - Guia para workflows de Assinatura
 - [GUIA_TESTES.md](mercado-pago-assinaturas-pix/docs/GUIA_TESTES.md) - Guia de testes
 
+## Status
+
+**Estável** - Workflows prontos para uso em produção
+
+## Contexto
+
+**Automação n8n** - Repositório de workflows n8n para automação de processos de pagamento
+
 ## 🔗 Referências
 
 - [Documentação n8n](https://docs.n8n.io/)
